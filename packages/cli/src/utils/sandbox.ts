@@ -25,6 +25,21 @@ import { randomBytes } from 'node:crypto';
 
 const execAsync = promisify(exec);
 
+/**
+ * Safely resolves a path to its real path, handling errors gracefully.
+ * Returns the input path if realpathSync fails.
+ */
+function safeRealpathSync(p: string, description: string): string {
+  try {
+    return fs.realpathSync(p);
+  } catch (e) {
+    debugLogger.warn(
+      `Warning: Could not resolve ${description} '${p}': ${e}. Using unresolved path.`,
+    );
+    return p;
+  }
+}
+
 function getContainerPath(hostPath: string): string {
   if (os.platform() !== 'win32') {
     return hostPath;
@@ -223,21 +238,42 @@ export async function start_sandbox(
         ...nodeArgs,
       ].join(' ');
 
+      // Safely resolve cache directory for Darwin
+      let cacheDir = os.tmpdir(); // Default fallback
+      if (os.platform() === 'darwin') {
+        try {
+          const cacheDirOutput = execSync(`getconf DARWIN_USER_CACHE_DIR`)
+            .toString()
+            .trim();
+          cacheDir = safeRealpathSync(cacheDirOutput, 'Darwin cache directory');
+        } catch (e) {
+          debugLogger.warn(
+            `Warning: Could not get Darwin cache directory: ${e}. Using tmpdir.`,
+          );
+          cacheDir = safeRealpathSync(os.tmpdir(), 'temp directory');
+        }
+      } else {
+        cacheDir = safeRealpathSync(os.tmpdir(), 'temp directory');
+      }
+
       const args = [
         '-D',
-        `TARGET_DIR=${fs.realpathSync(process.cwd())}`,
+        `TARGET_DIR=${safeRealpathSync(process.cwd(), 'current working directory')}`,
         '-D',
-        `TMP_DIR=${fs.realpathSync(os.tmpdir())}`,
+        `TMP_DIR=${safeRealpathSync(os.tmpdir(), 'temp directory')}`,
         '-D',
-        `HOME_DIR=${fs.realpathSync(os.homedir())}`,
+        `HOME_DIR=${safeRealpathSync(os.homedir(), 'home directory')}`,
         '-D',
-        `CACHE_DIR=${fs.realpathSync(execSync(`getconf DARWIN_USER_CACHE_DIR`).toString().trim())}`,
+        `CACHE_DIR=${cacheDir}`,
       ];
 
       // Add included directories from the workspace context
       // Always add 5 INCLUDE_DIR parameters to ensure .sb files can reference them
       const MAX_INCLUDE_DIRS = 5;
-      const targetDir = fs.realpathSync(cliConfig?.getTargetDir() || '');
+      const targetDir = safeRealpathSync(
+        cliConfig?.getTargetDir() || '',
+        'target directory',
+      );
       const includedDirs: string[] = [];
 
       if (cliConfig) {
@@ -246,7 +282,7 @@ export async function start_sandbox(
 
         // Filter out TARGET_DIR
         for (const dir of directories) {
-          const realDir = fs.realpathSync(dir);
+          const realDir = safeRealpathSync(dir, 'included directory');
           if (realDir !== targetDir) {
             includedDirs.push(realDir);
           }

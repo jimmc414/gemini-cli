@@ -48,7 +48,13 @@ class DiscoveredToolInvocation extends BaseToolInvocation<
     _signal: AbortSignal,
     _updateOutput?: (output: string) => void,
   ): Promise<ToolResult> {
-    const callCommand = this.config.getToolCallCommand()!;
+    const callCommand = this.config.getToolCallCommand();
+    if (!callCommand) {
+      return {
+        success: false,
+        output: `Tool call command is not configured. Please configure "toolCallCommand" in your settings to use discovered tools.`,
+      };
+    }
     const child = spawn(callCommand, [this.originalToolName]);
     child.stdin.write(JSON.stringify(this.params));
     child.stdin.end();
@@ -138,8 +144,9 @@ export class DiscoveredTool extends BaseDeclarativeTool<
     override readonly parameterSchema: Record<string, unknown>,
     messageBus?: MessageBus,
   ) {
-    const discoveryCmd = config.getToolDiscoveryCommand()!;
-    const callCommand = config.getToolCallCommand()!;
+    const discoveryCmd =
+      config.getToolDiscoveryCommand() || '(not configured)';
+    const callCommand = config.getToolCallCommand() || '(not configured)';
     const fullDescription =
       description +
       `

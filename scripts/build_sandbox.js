@@ -110,9 +110,22 @@ execSync(
   { stdio: 'ignore' },
 );
 
-const packageVersion = JSON.parse(
-  readFileSync(join(process.cwd(), 'package.json'), 'utf-8'),
-).version;
+// Read package version with error handling
+let packageVersion;
+try {
+  const packageJsonPath = join(process.cwd(), 'package.json');
+  const packageJson = JSON.parse(readFileSync(packageJsonPath, 'utf-8'));
+  if (!packageJson.version) {
+    throw new Error('package.json is missing the "version" field');
+  }
+  packageVersion = packageJson.version;
+} catch (error) {
+  console.error('Error reading package.json:', error.message);
+  console.error(
+    'Please run this script from the gemini-cli root directory.',
+  );
+  process.exit(1);
+}
 
 chmodSync(
   join(cliPackageDir, 'dist', `google-gemini-cli-${packageVersion}.tgz`),

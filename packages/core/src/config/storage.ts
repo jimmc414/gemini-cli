@@ -24,7 +24,8 @@ export class Storage {
 
   static getGlobalGeminiDir(): string {
     const homeDir = os.homedir();
-    if (!homeDir) {
+    // Check for both falsy values and empty strings (can happen in containers)
+    if (!homeDir || homeDir.trim() === '') {
       return path.join(os.tmpdir(), GEMINI_DIR);
     }
     return path.join(homeDir, GEMINI_DIR);
@@ -63,11 +64,12 @@ export class Storage {
       return process.env['GEMINI_CLI_SYSTEM_SETTINGS_PATH'];
     }
     if (os.platform() === 'darwin') {
-      return '/Library/Application Support/GeminiCli/settings.json';
+      // Use path.join to properly handle the path with spaces
+      return path.join('/Library', 'Application Support', 'GeminiCli', 'settings.json');
     } else if (os.platform() === 'win32') {
-      return 'C:\\ProgramData\\gemini-cli\\settings.json';
+      return path.join('C:', 'ProgramData', 'gemini-cli', 'settings.json');
     } else {
-      return '/etc/gemini-cli/settings.json';
+      return path.join('/etc', 'gemini-cli', 'settings.json');
     }
   }
 

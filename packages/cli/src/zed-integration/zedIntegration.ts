@@ -550,7 +550,9 @@ export class Session {
       }
     });
 
-    const atPathCommandParts = parts.filter((part) => 'fileData' in part);
+    const atPathCommandParts = parts.filter(
+      (part) => 'fileData' in part && part.fileData?.fileUri,
+    );
 
     if (atPathCommandParts.length === 0 && embeddedContext.length === 0) {
       return parts;
@@ -576,6 +578,7 @@ export class Session {
     }
 
     for (const atPathPart of atPathCommandParts) {
+      // Safe to use non-null assertion here because filter ensures fileData?.fileUri exists
       const pathName = atPathPart.fileData!.fileUri;
       // Check if path should be ignored
       if (fileDiscovery.shouldIgnoreFile(pathName, fileFilteringOptions)) {
@@ -690,7 +693,8 @@ export class Session {
           if (
             'text' in prevPart ||
             ('fileData' in prevPart &&
-              atPathToResolvedSpecMap.has(prevPart.fileData!.fileUri))
+              prevPart.fileData?.fileUri &&
+              atPathToResolvedSpecMap.has(prevPart.fileData.fileUri))
           ) {
             initialQueryText += ' ';
           }

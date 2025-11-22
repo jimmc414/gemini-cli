@@ -133,11 +133,12 @@ export function getSystemSettingsPath(): string {
     return process.env['GEMINI_CLI_SYSTEM_SETTINGS_PATH'];
   }
   if (platform() === 'darwin') {
-    return '/Library/Application Support/GeminiCli/settings.json';
+    // Use path.join to properly handle the path with spaces
+    return path.join('/Library', 'Application Support', 'GeminiCli', 'settings.json');
   } else if (platform() === 'win32') {
-    return 'C:\\ProgramData\\gemini-cli\\settings.json';
+    return path.join('C:', 'ProgramData', 'gemini-cli', 'settings.json');
   } else {
-    return '/etc/gemini-cli/settings.json';
+    return path.join('/etc', 'gemini-cli', 'settings.json');
   }
 }
 
@@ -610,8 +611,17 @@ export function loadSettings(
     // This is okay. The path might not exist yet, and that's a valid state.
   }
 
-  // We expect homedir to always exist and be resolvable.
-  const realHomeDir = fs.realpathSync(resolvedHomeDir);
+  // We expect homedir to always exist and be resolvable, but handle errors gracefully
+  let realHomeDir = resolvedHomeDir;
+  try {
+    realHomeDir = fs.realpathSync(resolvedHomeDir);
+  } catch (e) {
+    // In rare cases (network mounts, permission issues), homedir might not be resolvable
+    // Fall back to the resolved path
+    debugLogger.warn(
+      `Warning: Could not resolve home directory '${resolvedHomeDir}': ${e}. Using unresolved path.`,
+    );
+  }
 
   const workspaceSettingsPath = new Storage(
     workspaceDir,
